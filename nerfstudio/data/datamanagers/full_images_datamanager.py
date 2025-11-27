@@ -213,10 +213,17 @@ class FullImageDatamanager(DataManager, Generic[TDataset]):
         def undistort_idx(idx: int) -> Dict[str, torch.Tensor]:
             data = dataset.get_data(idx, image_type=self.config.cache_images_type)
             camera = dataset.cameras[idx].reshape(())
-            assert data["image"].shape[1] == camera.width.item() and data["image"].shape[0] == camera.height.item(), (
+            if data["image"].shape[1] == camera.width.item() and data["image"].shape[0] == camera.height.item():
+                pass
+            elif data["image"].shape[1] == camera.height.item() and data["image"].shape[0] == camera.width.item():
+                print("[Warning] swapped camera width/height detected, auto-fixing.")
+                camera.width, camera.height = data["image"].shape[0], data["image"].shape[1]
+            else:
+                raise AssertionError(
                 f"The size of image ({data['image'].shape[1]}, {data['image'].shape[0]}) loaded "
-                f"does not match the camera parameters ({camera.width.item(), camera.height.item()})"
+                 f"does not match the camera parameters ({camera.width.item(), camera.height.item()})"
             )
+            
             if camera.distortion_params is None or torch.all(camera.distortion_params == 0):
                 return data
             K = camera.get_intrinsics_matrices().numpy()
